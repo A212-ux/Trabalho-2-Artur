@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faro Fantasma | Inventário de cibersegurança</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tactical.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('inicio') }}"><span class="badge" aria-hidden="true">FF<span class="badge-mark">K9</span></span><span>FARO <b>FANTASMA</b><small>INVENTÁRIO DE CIBERSEGURANÇA</small></span></a>
+  <nav aria-label="Navegação principal"><a href="#painel">Painel</a><a href="#inventario">Inventário</a><a href="#guia">Como funciona</a></nav>
+  <button class="motion-toggle" type="button" aria-pressed="false" hidden>⏸ Pausar animações</button>
+</header>
+<main id="painel">
+  <section class="hero">
+    <div class="hero-content"><p class="eyebrow">RASTREAMENTO &nbsp; / &nbsp; INVENTÁRIO DE CIBERSEGURANÇA</p><h1>O risco deixa<br><em>rastros.</em></h1><p>Mapeie seus ativos, registre vulnerabilidades e acompanhe como o risco se propaga entre equipamentos.</p><div class="hero-actions"><a class="button primary" href="#inventario">Ver inventário</a><a class="button outline" href="#novo-ativo">+ Cadastrar ativo</a></div></div>
+    <div class="hero-side-note" aria-hidden="true"><span>OBSERVAR</span><span>RASTREAR</span><span>PROTEGER</span></div><div class="hero-radar" aria-hidden="true"><div class="radar-ring"></div><div class="radar-sweep"></div><span class="radar-cross"></span><span class="radar-label">OBSERVAR · RASTREAR · PROTEGER</span></div>
+    <div class="hero-index">INVENTÁRIO DE ATIVOS<br><span>PROJETO ACADÊMICO</span></div>
+  </section>
+  <section class="overview" aria-label="Resumo do inventário"><div><span class="metric-icon">▦</span><p>ATIVOS CADASTRADOS<strong>{{ total }}</strong><small>Equipamentos no inventário</small></p></div><div><span class="metric-icon">◇</span><p>VULNERABILIDADES<strong>{{ todos|sum(attribute='vulnerabilidades', start=[])|length }}</strong><small>Registros associados</small></p></div><div><span class="metric-icon">⌁</span><p>DEPENDÊNCIAS<strong>{{ todos|map(attribute='dependencias')|map('length')|sum }}</strong><small>Vínculos entre equipamentos</small></p></div></section>
+  <section class="risk-brief" aria-label="Destaque de risco">
+    <div class="risk-brief-heading"><span class="signal-icon" aria-hidden="true">✦</span><div><span class="risk-kicker">LEITURA DO INVENTÁRIO</span><h2>Em destaque</h2></div></div>
+    {% if erro_risco %}
+      <p class="risk-note">Cálculo indisponível. Consulte o aviso abaixo.</p>
+    {% elif destaque %}
+      <div class="risk-focus"><div><span class="risk-kicker">MAIOR RISCO EFETIVO</span><strong>{{ destaque.hostname }}</strong><small>Ativo #{{ destaque.id }} · visão de todo o inventário</small></div><div class="risk-number">{{ '%.2f'|format(riscos[destaque.id].efetivo) }}<small>risco efetivo</small></div></div>
+      <a href="{{ url_for('inicio', busca=destaque.id) }}#inventario" class="risk-link">Ver ativo</a>
+    {% else %}
+      <p class="risk-note">Cadastre um ativo para acompanhar o risco calculado.</p>
+    {% endif %}
+  </section>
+  {% with mensagens = get_flashed_messages(with_categories=true) %}{% for categoria, mensagem in mensagens %}<div class="alert {{ categoria }}" role="alert">{{ mensagem }}</div>{% endfor %}{% endwith %}
+  {% if erro_risco %}<div class="alert erro" role="alert"><strong>Atenção ao cálculo de risco:</strong> {{ erro_risco }}</div>{% endif %}
+  <section id="inventario" class="section inventory"><div class="section-heading"><div><p class="eyebrow">CONTROLE DE ATIVOS</p><h2>Inventário de ativos<span class="heading-period">.</span></h2><p>Uma visão clara dos equipamentos e das relações entre eles.</p></div><a class="button dark" href="#novo-ativo">+ Novo ativo</a></div>
+    <div class="toolbar"><form method="get" class="search"><label class="sr-only" for="busca">Buscar por ID ou hostname</label><span>⌕</span><input id="busca" name="busca" placeholder="Buscar por ID ou hostname" value="{{ busca }}"><button type="submit">Buscar</button>{% if busca %}<a href="{{ url_for('inicio') }}">Limpar</a>{% endif %}</form><span>{{ ativos|length }} resultado(s)</span></div>
+    {% for ativo in ativos %}
+    <article class="asset"><div class="asset-header"><div class="asset-title"><div class="asset-icon">▣</div><div><span class="asset-id">ATIVO #{{ ativo.id }} · {{ ativo.tipo.name.replace('_', ' ') }}</span><h3>{{ ativo.hostname }}</h3></div></div><span class="tag">REGISTRO NO INVENTÁRIO</span></div>
+      <div class="asset-info"><div><span>RESPONSÁVEL</span><strong>{{ ativo.responsavel }}</strong></div><div><span>SETOR / LOCALIZAÇÃO</span><strong>{{ ativo.setor }}</strong></div><div><span>FATOR DE EXPOSIÇÃO</span><strong>{{ '%.1f'|format(ativo.fator_exposicao) }}x</strong></div><div><span>RISCO PRÓPRIO</span><strong>{{ '%.2f'|format(riscos[ativo.id].proprio) if ativo.id in riscos else 'Indisponível' }}</strong></div><div><span>RISCO EFETIVO</span><strong class="risk">{{ '%.2f'|format(riscos[ativo.id].efetivo) if ativo.id in riscos else 'Indisponível' }}</strong></div></div>
+      <div class="asset-details"><div><h4>Vulnerabilidades <span>{{ ativo.vulnerabilidades|length }}</span></h4>{% for v in ativo.vulnerabilidades %}<p class="list-item"><strong>{{ v.descricao }}</strong><br><small>{{ v.severidade }} · {{ v.status }}</small></p>{% else %}<p class="muted">Nenhuma vulnerabilidade associada.</p>{% endfor %}</div><div><h4>Dependências <span>{{ ativo.dependencias|length }}</span></h4>{% for id, peso in ativo.dependencias.items() %}<div class="list-item dependency"><span>Ativo #{{ id }} · peso {{ peso }}</span><form method="post" action="{{ url_for('remover_dependencia', ativo_id=ativo.id, destino=id) }}"><button class="text-button" type="submit">Remover</button></form></div>{% else %}<p class="muted">Nenhuma dependência registrada.</p>{% endfor %}</div></div>
+      <div class="asset-actions"><details><summary>+ Vulnerabilidade</summary><form method="post" action="{{ url_for('vulnerabilidade', ativo_id=ativo.id) }}" class="inline-form"><label>Descrição<input name="descricao" required></label><label>Severidade<select name="severidade"><option>Baixa</option><option>Média</option><option>Alta</option><option>Crítica</option></select></label><label>Status<select name="status"><option>Aberta</option><option>Em tratamento</option><option>Corrigida</option><option>Risco aceito</option></select></label><button class="button dark">Associar</button></form></details>
+      <details><summary>+ Dependência</summary><form method="post" action="{{ url_for('dependencia', ativo_id=ativo.id) }}" class="inline-form"><p>Este ativo recebe parte do risco do equipamento escolhido. A soma dos pesos deve ser menor que 1.</p><label>Depende de<select name="destino" required><option value="">Selecione</option>{% for outro in todos if outro.id != ativo.id %}<option value="{{ outro.id }}">#{{ outro.id }} · {{ outro.hostname }}</option>{% endfor %}</select></label><label>Peso (0 a menos de 1)<input type="number" name="peso" min="0" max="0.999999" step="any" required></label><button class="button dark">Salvar dependência</button></form></details>
+      <details><summary>Editar</summary><form method="post" action="{{ url_for('editar', ativo_id=ativo.id) }}" class="inline-form"><label>Responsável<input name="responsavel" value="{{ ativo.responsavel }}" required></label><label>Setor<input name="setor" value="{{ ativo.setor }}" required></label><button class="button dark">Salvar alterações</button></form></details>
+      <form method="post" action="{{ url_for('remover', ativo_id=ativo.id) }}" onsubmit="return confirm('Remover este ativo e suas vulnerabilidades e dependências?')"><button class="remove" type="submit">Remover ativo</button></form></div>
+    </article>{% else %}<div class="empty"><div>⌕</div><h3>Nenhum ativo encontrado</h3><p>Cadastre um equipamento ou ajuste sua busca.</p></div>{% endfor %}
+  </section>
+  <section class="section lower"><div id="novo-ativo" class="form-panel"><p class="eyebrow">NOVO REGISTRO</p><h2>Adicionar ativo</h2><p>Preencha os dados para incluir um equipamento no inventário.</p><form method="post" action="{{ url_for('cadastrar') }}" class="form-grid"><label>ID do ativo<input type="number" min="0" name="id" placeholder="Ex.: 101" required></label><label>Tipo<select name="tipo" required>{% for tipo in tipos %}<option value="{{ tipo.value }}">{{ tipo.name.replace('_', ' ')|title }}</option>{% endfor %}</select></label><label class="wide">Hostname / nome<input name="hostname" placeholder="Ex.: servidor-central" required></label><label>Responsável<input name="responsavel" placeholder="Nome do responsável" required></label><label>Setor / localização<input name="setor" placeholder="Ex.: Operações" required></label><button class="button primary wide">Cadastrar ativo</button></form></div>
+  <aside id="guia" class="guide"><p class="eyebrow">ENTENDA O MODELO</p><h2>Conhecer para<br>proteger.</h2><p>O risco considera as vulnerabilidades de cada equipamento e o risco herdado daqueles dos quais ele depende.</p><div class="guide-row"><span>01</span><div><strong>Risco próprio</strong><p>Soma das severidades multiplicada pelo fator de exposição do tipo de ativo.</p></div></div><div class="guide-row"><span>02</span><div><strong>Risco efetivo</strong><p>Risco próprio mais o risco transmitido pelas dependências. O sistema verifica a invertibilidade antes de resolver.</p></div></div><div class="guide-note">ESCALA DIDÁTICA<br><strong>Baixa 2 · Média 5 · Alta 8 · Crítica 10</strong><br>Todos os status entram no cálculo, inclusive “Corrigida”, como registros existentes.</div></aside></section>
+</main><footer><div><strong>FARO FANTASMA</strong><span>INVENTÁRIO DE CIBERSEGURANÇA</span></div><p>Projeto acadêmico · Inspirado no Pelotão Fantasma e nos cães de trabalho militares</p></footer>
+<script src="{{ url_for('static', filename='motion.js') }}" defer></script>
+</body></html>

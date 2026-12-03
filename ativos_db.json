@@ -1,0 +1,12 @@
+[
+  {
+    "id": 2,
+    "hostname": "Batman",
+    "responsavel": "Mafagafos",
+    "setor": "Magafalandia",
+    "tipo": "ROTEADOR",
+    "fator_exposicao": 1.2,
+    "vulnerabilidades": [],
+    "dependencias": {}
+  }
+]
